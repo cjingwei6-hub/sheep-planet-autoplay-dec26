@@ -1,5 +1,7 @@
 # 羊了个羊：星球 · 每日一关
 
+**最新交接记录：** [2026-12-29 本机进度](HANDOFF-2026-12-29.md)。本机运行当前仍未验证通关。
+
 Windows 微信小游戏后台识牌与选牌工具。实战用 Windows Graphics Capture 读取游戏客户区，用 PostMessageW 发后台点击。离线部分只需要 Python，可以复盘、改策略和比较速度。
 
 **交给其他 AI 时，先让它读 [AGENTS.md](AGENTS.md)。** [排障手册](skills/sheep-planet-autoplay/references/playbook.md) 记录了底槽偏移、金色小羊遮挡、暗堆、重复模板、广告和过场误判。
