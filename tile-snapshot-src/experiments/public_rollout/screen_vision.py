@@ -97,7 +97,7 @@ def _bright(img, icons):
 
 def reserve_position(image, x, y):
     """A second transfer raises the top of each occupied reserve column."""
-    dx, dy = abs(x - image.width / 2), y - (image.height - 453)
+    dx, dy = abs(x - image.width / 2), y - (image.height - 453 + image.info.get('reserve_offset', 0))
     if dx >= 111:
         return False
     if abs(dy) < 14:
@@ -109,7 +109,7 @@ def reserve_position(image, x, y):
 
 def _reserve_tops(image, icons):
     """Check the three reserve columns at their own scale, independent of the board."""
-    mid, row = image.width // 2, image.height - 453
+    mid, row = image.width // 2, image.height - 453 + image.info.get('reserve_offset', 0)
     left, top = mid - 165, row - 65
     roi = np.asarray(image.crop((left, top, mid + 165, row + 56)))
     # The exposed light tile base is about 92% of the local pitch. Require
@@ -465,7 +465,8 @@ class ScreenVision:
         rgb = np.asarray(image)
         roi = rgb[280:-396, 64:-64]
         soft = image.info.get('small_snapshot') is True
-        pitch = _pitch(roi, image.width, soft)
+        bubble_pitch = image.info.get('bubble_pitch')
+        pitch = bubble_pitch or _pitch(roi, image.width, soft)
         scale = SIDE / pitch
         dark = stack_mask(roi, soft)
         img = cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
@@ -473,6 +474,12 @@ class ScreenVision:
         cards = []
         for x, y, face in tops:
             px, py = round((x + 8)/scale + 64), round((y + 8)/scale + 280)
+            if bubble_pitch:
+                # A pale, nearly uniform sky can match the wool template.
+                # Require actual icon contrast in the centre of the tile.
+                r = pitch // 4
+                if max(cv2.meanStdDev(rgb[py-r:py+r, px-r:px+r])[1].ravel()) < 20:
+                    continue
             reserve = reserve_position(image, px, py)
             blind = not reserve and _striped(dark, px - 64, py - 280, pitch)
             cards.append(Card(px, py, face, reserve=reserve, blind=blind))

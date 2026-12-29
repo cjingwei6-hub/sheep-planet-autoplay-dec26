@@ -50,6 +50,11 @@ def _patch_matches(screen, reference, box, *, threshold=.94):
 
 def navigation(img, folder, popup, board):
     screen = np.asarray(img.resize(REFERENCE_SIZE))
+    if popup == 'item_dialog' and (folder/'share-dec26.png').is_file():
+        offer = _reference(folder, 'share-dec26')
+        if (_patch_matches(screen, offer, (166,565,338,617)) and
+                _patch_matches(screen, offer, (166,650,338,694))):
+            return 'item-offer', (252,672)
     if not board and popup is None and (folder/'cookie-ad-won.png').is_file():
         # Video content changes under the transparent banner. Match just
         # the two white text labels. A countdown alone cannot match both.
@@ -80,8 +85,13 @@ def navigation(img, folder, popup, board):
                     _patch_matches(screen,ref,(188,219,316,252))
                     and _patch_matches(screen,ref,(171,632,333,663),threshold=.97)):
                 continue
-            if file == 'cookie-revive' and not _patch_matches(screen, ref, (170,632,333,663)):
-                continue
+            if name == 'revive':
+                # Both layouts must show the video offer AND an empty box.
+                if (popup != 'dialog' or
+                        not _patch_matches(screen,ref,(154,538,348,626),threshold=.89) or
+                        not _patch_matches(screen,ref,(170,632,333,663),threshold=.91) or
+                        not _patch_matches(screen,ref,(174,636,204,665),threshold=.92)):
+                    continue
             if file in ('cookie-ad-won','earned-short') and not _patch_matches(screen, ref, (427,100,473,128)):
                 continue
             return name, point
@@ -93,8 +103,6 @@ def navigation(img, folder, popup, board):
                   (table[..., 1] < 198) & (table[..., 2] < 155)).mean()
         button = screen[779:824, 180:324]
         if (orange > .55 and (button.min(axis=2) > 220).mean() > .58
-                and (folder/'dialog2.png').is_file()
-                and (rank_ref := _reference(folder,'dialog2')) is not None
-                and _patch_matches(screen, rank_ref, (181,779,318,824),threshold=.88)):
+                and _patch_matches(screen, _reference(folder,'dialog2'), (181,779,318,824),threshold=.88)):
             return 'rank', (251, 802)
     return None, None

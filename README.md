@@ -76,6 +76,12 @@ if (Test-Path -LiteralPath .\STOP) { Remove-Item -LiteralPath .\STOP }
 
 ## 目录与来源
 
+### 2026 年 12 月 26 日识别更新
+
+- 泡泡主题从牌面亮底实测估计牌宽，并对天空背景匹配加对比度校验，避免把天空当成羊毛。移出牌在木槽布局中的定位增加了 20px 偏移校正。
+- 底槽较满时若可见牌数量骤降，自动操作先复核一帧。复活按钮检查免费广告提示和未勾选的钻石框。分享道具的拒绝按钮需与分享弹窗参考图同时匹配。
+- 识别回归验证和实战截图留在本机，仓库仅发布源码与说明，不含用户游戏截图、运行日志或牌局记录。深牌堆加权和凑对子候选策略在离线基准中没有稳定提升，未替换现有搜索策略。
+
 - [判断入口](autoplay.py) 负责抓图、坐标转换、状态核验、停止与后台点击。[模板学习](autoplay_symbols.py) 负责图标和第七格复核。[界面判断](autoplay_ui.py) 管理本地按钮参考图。
 - [搜索器](board_search.py) 和 [旧版基线](baseline_dec24.py) 可直接比较。[8 个局面](examples/boards.json) 只有牌面编号、位置、底槽和遮挡信息等结构化数据。
 - [可安装技能](skills/sheep-planet-autoplay/SKILL.md) 可将整个 `skills/sheep-planet-autoplay` 目录复制到个人 Codex 技能目录。其他 AI 直接读 Markdown 即可。可在本机技能文件夹新建 `local-project.txt`，写入实战工程绝对路径，勿提交。

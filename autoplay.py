@@ -121,12 +121,40 @@ def blue_gold_frame(image):
     return frame,matrix
 
 
+def bubble_tray(image):
+    """Locate the wide violet band when the reserve touches the upper rim."""
+    rgb = np.asarray(image)
+    if not bubble_palette(rgb):
+        return None
+    w, h = image.size
+    top = round(.70*h)
+    band = rgb[top:round(.91*h)]
+    sky = cv2.inRange(band, (193,222,243), (213,242,255))
+    rows = np.flatnonzero(sky.mean(axis=1) < .19*255)
+    for group in np.split(rows, np.flatnonzero(np.diff(rows)>1)+1):
+        if not .13*w < len(group) < .245*w:
+            continue
+        purple = cv2.inRange(band[group], (105,90,170), (206,213,255))
+        if purple.mean() < 12:
+            continue
+        span = float(np.median(np.count_nonzero(sky[group]==0, axis=1))) * .967
+        if .86*w <= span <= .93*w:
+            return w/2, float(group[0]+top+.066*w), span
+    return None
+
+
 def fit_matrix(image, preferred=None):
     """Return (frame, M) where canvas = M * [client_x, client_y, 1]. Mirrors fit_frame."""
     if image.size in _STRIPS and (preferred is None or image.size == preferred):
         return image, np.array([[1.0, 0, 0], [0, 1.0, 0]])
     w, h = image.size
-    x, y, span = _tray(image)
+    try:
+        x, y, span = _tray(image)
+    except ValueError:
+        fallback = bubble_tray(image)
+        if fallback is None:
+            raise
+        x, y, span = fallback
     target = preferred or min(_STRIPS, key=lambda s: abs(s[0]/s[1]-w/h))
     left, top, right, bottom = _STRIPS[target]
     tw, th = target
@@ -137,7 +165,7 @@ def fit_matrix(image, preferred=None):
     else:
         scale = (right-left)/span
         M = np.array([[scale, 0, u-x*scale], [0, scale, v-y*scale]])
-    frame = fit_frame(image, preferred)
+    frame = fit_frame(image, preferred, tray_geometry=(x, y, span))
     return frame, M
 
 
@@ -235,6 +263,13 @@ def normalize_bubble(frame):
     roi[dark] = (147, 153, 123)
     output = Image.fromarray(rgb)
     output.info.update(frame.info)
+    # Bubble tiles have a tall bottom rim. Exclude the larger reserve row
+    # and thin decorative bubbles when measuring the board's own scale.
+    mask = cv2.inRange(roi[:-110], (239, 249, 199), (251, 255, 211))
+    stats = cv2.connectedComponentsWithStats(mask)[2][1:]
+    widths = [int(w) for _, _, w, h, area in stats
+              if 60 <= w <= 100 and .96*w <= h <= 1.22*w and area > .24*w*h]
+    output.info['bubble_pitch'] = round(float(np.median(widths)) / .923) if widths else 81
     return output
 
 
@@ -290,6 +325,8 @@ class AutoPlayer:
         self.move_consumed = False
         self.recovery_frame = None
         self.tight_frame = None
+        self.last_card_count = 0
+        self.sparse_frame = None
         self.item_started = 0
         self.revive_clicked = False
         self.revive_requested = False
@@ -350,6 +387,9 @@ class AutoPlayer:
             refs = self.learners[theme].extend(frame, library.refs)
             vision_frame = frame
         if not cookie:
+            if theme == 'cream':
+                # Wood tray registration leaves the transfer row 20px lower.
+                vision_frame.info['reserve_offset'] = 20
             view, _ = observe(vision_frame, refs, learn=False)
         if view is None or not _tops(view):
             raise ValueError('没有识别到稳定的可选明牌')
@@ -522,6 +562,16 @@ class AutoPlayer:
             self.move_video_tray = None
             log(f'board after move-out video, tray={view.tray}')
             self.close_session()
+        if (self.live and self.pending and len(view.tray) >= 4
+                and len(view.cards) + 3 <= self.last_card_count
+                and len(view.cards)*3 <= 2*self.last_card_count):
+            # The tray can settle while the uncovered icons are still fading in.
+            sparse = (_signature(view), len(view.cards))
+            if sparse != self.sparse_frame:
+                self.sparse_frame = sparse
+                log(f'confirming sparse board {self.last_card_count} -> {len(view.cards)}')
+                return False
+        self.sparse_frame = None
         if self.live and not self._check_transition(view):
             return False
         if self.pending_item:
@@ -587,6 +637,7 @@ class AutoPlayer:
             raise ValueError(f'点击坐标超出客户区: {point}')
         log(f'  -> face={card.face} client=({point[0]:.0f},{point[1]:.0f}) background')
         if self.live and not stop_requested():
+            self.last_card_count = len(view.cards)
             self.pending = expected, _signature(view), card, time.monotonic()
             self.stable = None
             self.final_pick = len(view.cards) == 1 and not expected
@@ -595,9 +646,9 @@ class AutoPlayer:
             # Never skip tray verification. Start checking a little earlier
             # on quiet moves, leaving extra time for crowded tray animations.
             if sum(expected.values()) < len(view.tray):
-                self.settle_delay = .90
+                self.settle_delay = .76
             else:
-                self.settle_delay = .46 if len(view.tray) >= 4 else .37
+                self.settle_delay = .46 if len(view.tray) >= 4 else .34
             click(win.hwnd, *point)
             self.step += 1
         return True

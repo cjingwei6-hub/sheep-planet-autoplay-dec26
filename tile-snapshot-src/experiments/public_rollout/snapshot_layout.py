@@ -55,13 +55,13 @@ def _tray(image):
     return x, y, span
 
 
-def fit_frame(image, preferred=None):
+def fit_frame(image, preferred=None, *, tray_geometry=None):
     """Use the same pixel space for recognition, history and all annotations."""
     check_size(image.size)
     if image.size in _STRIPS and (preferred is None or image.size == preferred):
         return image
     w, h = image.size
-    x, y, span = _tray(image)
+    x, y, span = _tray(image) if tray_geometry is None else tray_geometry
     target = preferred or min(_STRIPS, key=lambda s: abs(s[0]/s[1]-w/h))
     left, top, right, bottom = _STRIPS[target]
     tw, th = target
